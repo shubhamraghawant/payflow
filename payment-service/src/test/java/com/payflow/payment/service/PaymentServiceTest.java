@@ -152,6 +152,17 @@ class PaymentServiceTest {
     }
 
     @Test
+    @DisplayName("updatePaymentStatus: should skip save when status is already the target value")
+    void updatePaymentStatus_shouldSkipRedundantSave_whenStatusUnchanged() {
+        savedPayment.setStatus(PaymentStatus.APPROVED);
+        when(paymentRepository.findById(paymentId)).thenReturn(Optional.of(savedPayment));
+
+        paymentService.updatePaymentStatus(paymentId, PaymentStatus.APPROVED);
+
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("updatePaymentStatus: should log warning when payment not found")
     void updatePaymentStatus_shouldDoNothing_whenPaymentNotFound() {
         when(paymentRepository.findById(paymentId)).thenReturn(Optional.empty());

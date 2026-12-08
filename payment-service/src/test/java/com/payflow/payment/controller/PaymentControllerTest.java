@@ -147,4 +147,42 @@ class PaymentControllerTest {
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.totalElements").value(2));
     }
+
+    @Test
+    @DisplayName("POST /api/v1/payments - should handle multiple validation errors on same field")
+    void createPayment_shouldReturn400_whenCurrencyHasMultipleValidationErrors() throws Exception {
+        String invalidJson = """
+                {
+                  "amount": 100.00,
+                  "currency": "",
+                  "senderId": "sender-001",
+                  "receiverId": "receiver-002"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.currency").exists());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/payments/{id} - should return 400 when UUID is malformed")
+    void getPayment_shouldReturn400_whenUuidIsInvalid() throws Exception {
+        mockMvc.perform(get("/api/v1/payments/not-a-uuid"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/payments - should clamp out-of-bounds pagination parameters")
+    void getAllPayments_shouldClampPagination() throws Exception {
+        PageImpl<PaymentResponse> page = new PageImpl<>(List.of(), PageRequest.of(0, 100), 0);
+        when(paymentService.getAllPayments(any())).thenReturn(page);
+
+        mockMvc.perform(get("/api/v1/payments")
+                        .param("page", "-5")
+                        .param("size", "5000"))
+                .andExpect(status().isOk());
+    }
 }

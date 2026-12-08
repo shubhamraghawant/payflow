@@ -28,6 +28,8 @@ import java.util.UUID;
 @Tag(name = "Payments", description = "Payment management APIs")
 public class PaymentController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final PaymentService paymentService;
 
     @Operation(summary = "Create a new payment", description = "Initiates a new payment and publishes it to the fraud detection pipeline")
@@ -58,7 +60,9 @@ public class PaymentController {
     public ResponseEntity<Page<PaymentResponse>> getAllPayments(
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "10") int size) {
-        PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by("createdAt").descending());
         return ResponseEntity.ok(paymentService.getAllPayments(pageable));
     }
 }
