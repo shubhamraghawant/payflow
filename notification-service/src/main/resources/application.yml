@@ -6,12 +6,17 @@ spring:
     username: payflow
     password: payflow123
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
   jpa:
     hibernate:
       ddl-auto: update
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
   kafka:
     bootstrap-servers: localhost:9092
     consumer:
@@ -24,6 +29,9 @@ spring:
 
 server:
   port: 8083
+  compression:
+    enabled: true
+    min-response-size: 1024
 
 springdoc:
   api-docs:

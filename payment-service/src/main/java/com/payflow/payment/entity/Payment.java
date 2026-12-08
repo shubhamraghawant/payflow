@@ -17,7 +17,11 @@ import java.util.UUID;
  * JPA entity representing a payment transaction.
  */
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", indexes = {
+        @Index(name = "idx_payments_created_at", columnList = "created_at"),
+        @Index(name = "idx_payments_status", columnList = "status"),
+        @Index(name = "idx_payments_sender_id", columnList = "sender_id")
+})
 @Data
 @Builder
 @NoArgsConstructor

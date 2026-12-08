@@ -26,6 +26,12 @@ public class FraudDecisionConsumer {
                 ? Notification.Severity.CRITICAL
                 : Notification.Severity.INFO;
 
+        if (notificationRepository.existsByPaymentIdAndSeverity(event.paymentId(), severity)) {
+            log.debug("Notification already recorded for paymentId={} and severity={}, skipping duplicate event",
+                    event.paymentId(), severity);
+            return;
+        }
+
         String message = event.decision() == FraudDecision.FLAGGED
                 ? String.format("FRAUD ALERT: Payment %s flagged. Reason: %s", event.paymentId(), event.reason())
                 : String.format("Payment %s approved successfully.", event.paymentId());

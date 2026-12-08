@@ -20,6 +20,8 @@ import java.util.UUID;
 @Tag(name = "Notifications", description = "Notification management API")
 public class NotificationController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final NotificationRepository notificationRepository;
 
     @GetMapping
@@ -27,8 +29,10 @@ public class NotificationController {
     public ResponseEntity<Page<Notification>> getAllNotifications(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
         return ResponseEntity.ok(notificationRepository.findAll(
-                PageRequest.of(page, size, Sort.by("createdAt").descending())));
+                PageRequest.of(safePage, safeSize, Sort.by("createdAt").descending())));
     }
 
     @GetMapping("/alerts")
@@ -42,6 +46,9 @@ public class NotificationController {
     public ResponseEntity<Notification> acknowledge(@PathVariable UUID id) {
         return notificationRepository.findById(id)
                 .map(n -> {
+                    if (n.isAcknowledged()) {
+                        return ResponseEntity.ok(n);
+                    }
                     n.setAcknowledged(true);
                     return ResponseEntity.ok(notificationRepository.save(n));
                 })

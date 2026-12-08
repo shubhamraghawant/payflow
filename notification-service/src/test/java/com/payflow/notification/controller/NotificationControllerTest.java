@@ -13,11 +13,15 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -56,5 +60,26 @@ class NotificationControllerTest {
 
         mockMvc.perform(get("/api/v1/notifications/alerts"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldSkipRedundantSaveWhenAlreadyAcknowledged() throws Exception {
+        UUID id = UUID.randomUUID();
+        Notification alreadyAcked = Notification.builder()
+                .id(id)
+                .paymentId("pay-999")
+                .message("Flagged")
+                .severity(Notification.Severity.CRITICAL)
+                .acknowledged(true)
+                .createdAt(Instant.now())
+                .build();
+
+        when(notificationRepository.findById(id)).thenReturn(Optional.of(alreadyAcked));
+
+        mockMvc.perform(patch("/api/v1/notifications/{id}/acknowledge", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acknowledged").value(true));
+
+        verify(notificationRepository, never()).save(any());
     }
 }
