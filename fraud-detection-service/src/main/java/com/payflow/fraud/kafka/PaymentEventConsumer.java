@@ -32,6 +32,10 @@ public class PaymentEventConsumer {
             containerFactory = "paymentEventKafkaListenerContainerFactory"
     )
     public void consume(PaymentEvent event) {
+        if (event == null || event.paymentId() == null) {
+            log.warn("Ignoring malformed PaymentEvent: {}", event);
+            return;
+        }
         log.info("Received PaymentEvent: paymentId={}, amount={} {}",
                 event.paymentId(), event.amount(), event.currency());
 

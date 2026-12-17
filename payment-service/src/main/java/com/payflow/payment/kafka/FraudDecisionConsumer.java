@@ -28,13 +28,25 @@ public class FraudDecisionConsumer {
             containerFactory = "fraudDecisionKafkaListenerContainerFactory"
     )
     public void consume(FraudDecisionEvent event) {
+        if (event == null || event.paymentId() == null || event.decision() == null) {
+            log.warn("Ignoring malformed FraudDecisionEvent: {}", event);
+            return;
+        }
         log.info("Received FraudDecisionEvent: paymentId={}, decision={}, reason={}",
                 event.paymentId(), event.decision(), event.reason());
+
+        UUID paymentId;
+        try {
+            paymentId = UUID.fromString(event.paymentId());
+        } catch (IllegalArgumentException ex) {
+            log.warn("Ignoring FraudDecisionEvent with invalid paymentId={}", event.paymentId());
+            return;
+        }
 
         PaymentStatus newStatus = event.decision() == FraudDecision.APPROVED
                 ? PaymentStatus.APPROVED
                 : PaymentStatus.FLAGGED;
 
-        paymentService.updatePaymentStatus(UUID.fromString(event.paymentId()), newStatus);
+        paymentService.updatePaymentStatus(paymentId, newStatus);
     }
 }

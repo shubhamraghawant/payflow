@@ -47,4 +47,12 @@ class FraudDecisionConsumerTest {
 
         verify(notificationRepository, never()).save(any());
     }
+
+    @Test
+    void shouldIgnoreMalformedEventWithoutThrowing() {
+        consumer.consume(null);
+        consumer.consume(new FraudDecisionEvent(null, FraudDecision.APPROVED, "Missing id", Instant.now()));
+
+        verify(notificationRepository, never()).save(any());
+    }
 }

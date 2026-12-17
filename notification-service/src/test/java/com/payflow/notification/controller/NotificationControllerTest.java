@@ -82,4 +82,10 @@ class NotificationControllerTest {
 
         verify(notificationRepository, never()).save(any());
     }
+
+    @Test
+    void shouldReturn400WhenNotificationUuidIsMalformed() throws Exception {
+        mockMvc.perform(patch("/api/v1/notifications/not-a-uuid/acknowledge"))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -20,6 +20,10 @@ public class FraudDecisionConsumer {
 
     @KafkaListener(topics = "fraud.decision", groupId = "notification-group")
     public void consume(FraudDecisionEvent event) {
+        if (event == null || event.paymentId() == null || event.decision() == null) {
+            log.warn("Ignoring malformed FraudDecisionEvent: {}", event);
+            return;
+        }
         log.info("Received fraud decision for payment {}: {}", event.paymentId(), event.decision());
 
         Notification.Severity severity = event.decision() == FraudDecision.FLAGGED

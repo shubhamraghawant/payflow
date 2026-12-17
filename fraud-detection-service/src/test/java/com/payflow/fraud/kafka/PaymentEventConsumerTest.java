@@ -42,4 +42,14 @@ class PaymentEventConsumerTest {
         assertThat(captor.getValue().decision()).isEqualTo(FraudDecision.APPROVED);
         assertThat(captor.getValue().paymentId()).isEqualTo("pay-42");
     }
+
+    @Test
+    void shouldIgnoreNullPaymentEvent() {
+        FraudRulesEngine engine = new FraudRulesEngine();
+        PaymentEventConsumer consumer = new PaymentEventConsumer(engine, kafkaTemplate);
+
+        consumer.consume(null);
+
+        org.mockito.Mockito.verifyNoInteractions(kafkaTemplate);
+    }
 }
