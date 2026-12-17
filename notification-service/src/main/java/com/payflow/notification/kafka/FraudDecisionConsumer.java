@@ -20,11 +20,21 @@ public class FraudDecisionConsumer {
 
     @KafkaListener(topics = "fraud.decision", groupId = "notification-group")
     public void consume(FraudDecisionEvent event) {
+        if (event == null || event.paymentId() == null || event.decision() == null) {
+            log.warn("Ignoring malformed FraudDecisionEvent: {}", event);
+            return;
+        }
         log.info("Received fraud decision for payment {}: {}", event.paymentId(), event.decision());
 
         Notification.Severity severity = event.decision() == FraudDecision.FLAGGED
                 ? Notification.Severity.CRITICAL
                 : Notification.Severity.INFO;
+
+        if (notificationRepository.existsByPaymentIdAndSeverity(event.paymentId(), severity)) {
+            log.debug("Notification already recorded for paymentId={} and severity={}, skipping duplicate event",
+                    event.paymentId(), severity);
+            return;
+        }
 
         String message = event.decision() == FraudDecision.FLAGGED
                 ? String.format("FRAUD ALERT: Payment %s flagged. Reason: %s", event.paymentId(), event.reason())

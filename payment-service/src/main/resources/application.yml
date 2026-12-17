@@ -1,5 +1,8 @@
 server:
   port: 8081
+  compression:
+    enabled: true
+    min-response-size: 1024
 
 spring:
   application:
@@ -22,7 +25,11 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
-        format_sql: true
+        format_sql: false
+        jdbc:
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
     open-in-view: false
 
   kafka:
@@ -36,7 +43,7 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring.json.trusted.packages: "*"
+        spring.json.trusted.packages: "com.payflow.common.events"
 
 springdoc:
   api-docs:

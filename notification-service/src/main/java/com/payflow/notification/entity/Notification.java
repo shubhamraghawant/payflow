@@ -10,7 +10,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "notifications")
+@Table(name = "notifications", indexes = {
+        @Index(name = "idx_notifications_created_at", columnList = "created_at"),
+        @Index(name = "idx_notifications_severity_created", columnList = "severity, created_at"),
+        @Index(name = "idx_notifications_ack_created", columnList = "acknowledged, created_at"),
+        @Index(name = "idx_notifications_payment_id", columnList = "payment_id")
+})
 @Data
 @Builder
 @NoArgsConstructor

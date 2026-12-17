@@ -11,11 +11,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Core business logic for payment creation, retrieval, and status management.
@@ -31,26 +34,28 @@ public class PaymentService {
     private final KafkaTemplate<String, PaymentEvent> kafkaTemplate;
 
     /**
-     * Creates a new payment, persists it, and publishes a PaymentEvent to Kafka.
+     * Creates a new payment, persists it (committing before Kafka publish to avoid
+     * downstream consumer race conditions and holding DB connections across I/O),
+     * and publishes a PaymentEvent to Kafka.
      *
      * @param request the payment creation request
      * @return the created payment as a response DTO
      */
-    @Transactional
     public PaymentResponse createPayment(CreatePaymentRequest request) {
         Payment payment = Payment.builder()
                 .amount(request.amount())
-                .currency(request.currency().toUpperCase())
+                .currency(request.currency().toUpperCase(Locale.ROOT))
                 .senderId(request.senderId())
                 .receiverId(request.receiverId())
                 .status(PaymentStatus.PENDING)
                 .build();
 
         Payment saved = paymentRepository.save(payment);
+        String paymentIdStr = saved.getId().toString();
         log.info("Payment created with id={}, amount={} {}", saved.getId(), saved.getAmount(), saved.getCurrency());
 
         PaymentEvent event = new PaymentEvent(
-                saved.getId().toString(),
+                paymentIdStr,
                 saved.getAmount(),
                 saved.getCurrency(),
                 saved.getSenderId(),
@@ -58,8 +63,19 @@ public class PaymentService {
                 Instant.now()
         );
 
-        kafkaTemplate.send(PAYMENT_INITIATED_TOPIC, saved.getId().toString(), event);
-        log.info("PaymentEvent published to topic={} for paymentId={}", PAYMENT_INITIATED_TOPIC, saved.getId());
+        CompletableFuture<SendResult<String, PaymentEvent>> future =
+                kafkaTemplate.send(PAYMENT_INITIATED_TOPIC, paymentIdStr, event);
+        if (future != null) {
+            future.whenComplete((result, ex) -> {
+                if (ex != null) {
+                    log.error("Failed to publish PaymentEvent to topic={} for paymentId={}: {}",
+                            PAYMENT_INITIATED_TOPIC, paymentIdStr, ex.getMessage(), ex);
+                } else {
+                    log.info("PaymentEvent published to topic={} for paymentId={}",
+                            PAYMENT_INITIATED_TOPIC, paymentIdStr);
+                }
+            });
+        }
 
         return toResponse(saved);
     }
@@ -91,6 +107,7 @@ public class PaymentService {
 
     /**
      * Updates the status of a payment. Called internally by the fraud decision consumer.
+     * Skips redundant DB writes if the payment is already in the target status.
      *
      * @param id     the payment UUID
      * @param status the new status to set
@@ -98,6 +115,10 @@ public class PaymentService {
     @Transactional
     public void updatePaymentStatus(UUID id, PaymentStatus status) {
         paymentRepository.findById(id).ifPresentOrElse(payment -> {
+            if (payment.getStatus() == status) {
+                log.debug("Payment id={} already in status {}, skipping redundant update", id, status);
+                return;
+            }
             payment.setStatus(status);
             paymentRepository.save(payment);
             log.info("Payment id={} status updated to {}", id, status);
